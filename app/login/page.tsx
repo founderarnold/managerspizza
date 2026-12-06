@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <h1 className="mt-3 text-3xl font-bold">Sign in</h1>
         <p className="mt-2 text-muted">See your price level, track your quotation requests and, for staff, open your branch dashboard.</p>
         <div className="mt-6 grid gap-5">
-          {ssoEnabled() && <FlameButton href={hubLoginUrl(`${SITE.url}${next}`)} />}
+          {ssoEnabled() && <FlameButton href={hubLoginUrl(next)} />}
           <SignInForm next={next} />
         </div>
         <p className="mt-6 border-t border-line pt-4 text-xs leading-relaxed text-muted">

@@ -1,20 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { HUB_URL, SSO_COOKIE, emailProven, signToken } from "@/lib/flame-sso";
+import { AUTH_COOKIE, HUB_URL, PUSH_COOKIE, SITE_URL, SSO_COOKIE, emailProven, hostCookie, hubCall, randomToken, safePath, sha256 } from "@/lib/flame-sso";
 import { supabaseServer } from "@/lib/supabase/server";
 
-const safe = (p: string | null) => (p && p.startsWith("/") && !p.startsWith("//") ? p : "/account");
-
-/** After signing in here, pass through flameph.org so the visitor is signed in there too, then come back to `next`. */
+/**
+ * After signing in here, pass through flameph.org so the visitor is signed in there too, then come back to `next`.
+ * This server asks the hub for a one-time ticket, giving the hash of a secret it keeps in this browser's cookie. The hub
+ * finishes only after /auth/flame/push/confirm shows that secret from the same browser.
+ * Only emails proven by the hub are passed on (accounts made here with an unchecked email are not).
+ */
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
-  const next = safe(request.nextUrl.searchParams.get("next"));
+  const next = safePath(request.nextUrl.searchParams.get("next"), "/account");
   const supabase = await supabaseServer();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  const token = user?.email && user.email_confirmed_at && emailProven(user.app_metadata) ? signToken(user.email, (user.user_metadata?.full_name as string) || undefined) : null;
+  const proof = randomToken();
+  const ticket = user?.email && user.email_confirmed_at && emailProven(user.app_metadata)
+    ? await hubCall<{ code?: string }>("/api/sso/establish-ticket", "establish-ticket", { email: user.email, name: (user.user_metadata?.full_name as string) || undefined, browser: sha256(proof) })
+    : null;
   const res = NextResponse.redirect(
-    token ? `${HUB_URL}/sso/establish?token=${encodeURIComponent(token)}&next=${encodeURIComponent(origin + next)}` : `${origin}${next}`,
+    ticket?.code ? `${HUB_URL}/sso/establish?code=${encodeURIComponent(ticket.code)}&next=${encodeURIComponent(SITE_URL + next)}` : `${origin}${next}`,
     { headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } },
   );
+  if (ticket?.code) {
+    res.cookies.set(PUSH_COOKIE, `${ticket.code}.${proof}`, { ...hostCookie, maxAge: 120 });
+    res.cookies.set(AUTH_COOKIE, `${randomToken()}.${randomToken()}`, { ...hostCookie, maxAge: 60 * 15 });
+  }
   res.cookies.delete(SSO_COOKIE); // they chose to sign in, so automatic sign-in is back on
   return res;
 }

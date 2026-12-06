@@ -2,13 +2,12 @@ import { Flame } from "lucide-react";
 
 /**
  * Sign in with a FLAME PH account: one account for flameph.org, NegosyoDepot, MarketplacePH and Manager's Pizza.
- * Facebook and Google run on the flameph.org hub ("?auto=" starts them right away); the hub then sends the visitor
- * back here signed in. `href` is the hub's /sso/authorize URL for this site.
+ * Every button goes through /auth/flame/start on this site, which keeps a one-time check in this browser, then on to
+ * flameph.org. Facebook and Google run on the flameph.org hub ("auto=" starts them right away); the hub then sends the
+ * visitor back here signed in. `href` is hubLoginUrl(next) from lib/flame-sso.ts.
  */
 export function FlameButton({ href, label = "Continue with your FLAME PH account" }: { href: string; label?: string }) {
-  const authorize = new URL(href);
-  const via = (provider: "facebook" | "google") =>
-    `${authorize.origin}/login?auto=${provider}&next=${encodeURIComponent(authorize.pathname + authorize.search)}`;
+  const via = (provider: "facebook" | "google") => `${href}&auto=${provider}`;
   return (
     <div className="grid gap-3">
       <a href={via("facebook")} className="btn w-full bg-[#1877F2] text-base text-white shadow-soft hover:bg-[#166fe5]">
