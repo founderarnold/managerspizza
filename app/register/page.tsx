@@ -4,7 +4,6 @@ import { getViewer } from "@/lib/auth";
 import { RegisterForm } from "@/components/auth/AuthForms";
 import { FlameButton } from "@/components/auth/FlameButton";
 import { hubLoginUrl, ssoEnabled } from "@/lib/flame-sso";
-import { SITE } from "@/lib/site";
 import { TIERS } from "@/lib/tiers";
 
 export const metadata: Metadata = { title: "Create an account", robots: { index: false } };
@@ -23,7 +22,7 @@ export default async function RegisterPage() {
           <div className="mt-6">
             {ssoEnabled() && (
               <div className="mb-6">
-                <FlameButton href={hubLoginUrl(`${SITE.url}/account`)} label="Join with your FLAME PH account" />
+                <FlameButton href={hubLoginUrl("/account")} label="Join with your FLAME PH account" />
               </div>
             )}
             <RegisterForm />
