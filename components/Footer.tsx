@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { SITE } from "@/lib/site";
 import { Logo } from "./Logo";
+import { EcosystemPointsLine } from "./EcosystemPoints";
 
 const GROUPS: { title: string; links: [string, string][] }[] = [
   {
@@ -51,6 +52,7 @@ const GROUPS: { title: string; links: [string, string][] }[] = [
       ["FLAME PH", "https://www.flameph.org"],
       ["NegosyoDepot.com", "https://www.negosyodepot.com"],
       ["MarketplacePH", "https://www.marketplaceph.com"],
+      ["FLAME PH reward points", "https://www.flameph.org/account/rewards"],
     ],
   },
 ];
@@ -106,6 +108,7 @@ export function Footer() {
             </div>
           ))}
         </div>
+        <EcosystemPointsLine />
         <div className="flex flex-col gap-2 border-t border-white/10 pt-6 text-xs text-white/60 md:flex-row md:justify-between">
           <p>© {new Date().getFullYear()} Manager&apos;s Pizza. All rights reserved.</p>
           <p>Prices are in Philippine pesos and subject to change without prior notice.</p>
