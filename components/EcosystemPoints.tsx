@@ -11,7 +11,7 @@ const SITES = [
 ] as const;
 export const FLAME_REWARDS_URL = "https://www.flameph.org/account/rewards";
 export const POINTS_TEXT =
-  "Your FLAME PH reward points are the same points on FLAME PH, NegosyoDepot, MarketplacePH and Manager's Pizza. Earn them on any of these sites and use them anywhere in the ecosystem. Levels go Spark, Kindle, Blaze, Torch, Beacon.";
+  "Your FLAME PH reward points are the same points on FLAME PH, NegosyoDepot, MarketplacePH and Manager's Pizza. Earn them on any of these sites and use them anywhere in the ecosystem. Levels, by points earned: Silver (start), Gold (100), Platinum (300), Diamond (750) and Black Diamond (1,500).";
 
 /** Full card, for My account. */
 export function EcosystemPoints() {
