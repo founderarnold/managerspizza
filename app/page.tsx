@@ -6,6 +6,8 @@ import { Catalog } from "@/components/shop/Catalog";
 import { priceSheets } from "@/lib/prices-db";
 import { getBranches } from "@/lib/branches-db";
 import logoYellow from "@/public/brand/logo-full-on-yellow.png";
+import { EcosystemStories } from "@/components/EcosystemStories";
+import { fetchSharedStories } from "@/lib/ecosystem-stories";
 
 
 
@@ -15,8 +17,11 @@ export default async function Home() {
   const BRANCHES = await getBranches();
   const all = await priceSheets();
   const classic = all[0];
+  const stories = await fetchSharedStories();
   return (
     <>
+      {/* Like flameph.org's home (owner, 20 Dec 2026): "What's your next move?" and Stories shared from FLAME PH. */}
+      <EcosystemStories stories={stories} />
       <section className="relative overflow-hidden bg-brand-yellow">
         <div className="container-x grid items-center gap-10 py-14 md:py-20 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
