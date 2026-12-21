@@ -12,6 +12,7 @@ import { signOut } from "@/app/actions/auth";
 import { AccountStatusBadge, LeadStatusBadge } from "@/components/dashboard/Badges";
 import { PasswordForm, ProfileForm } from "@/components/auth/AccountForms";
 import { SITE } from "@/lib/site";
+import { EcosystemPoints } from "@/components/EcosystemPoints";
 
 export const metadata: Metadata = { title: "My account", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -105,6 +106,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </Link>
         )}
       </div>
+
+      <EcosystemPoints />
 
       <section className="mt-10" aria-labelledby="req-h">
         <h2 id="req-h" className="text-2xl font-bold">My requests</h2>
