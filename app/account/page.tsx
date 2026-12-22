@@ -13,6 +13,7 @@ import { AccountStatusBadge, LeadStatusBadge } from "@/components/dashboard/Badg
 import { PasswordForm, ProfileForm } from "@/components/auth/AccountForms";
 import { SITE } from "@/lib/site";
 import { EcosystemPoints } from "@/components/EcosystemPoints";
+import { fetchShareOffers } from "@/lib/share-earn";
 
 export const metadata: Metadata = { title: "My account", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   if (!v.profile) redirect("/account/complete");
   const { welcome } = await searchParams;
   const p = v.profile;
-  const { data } = await supabaseAdmin()!.from("leads").select("*").eq("user_id", v.id).order("created_at", { ascending: false }).limit(50);
+  const [{ data }, share] = await Promise.all([
+    supabaseAdmin()!.from("leads").select("*").eq("user_id", v.id).order("created_at", { ascending: false }).limit(50),
+    fetchShareOffers(),
+  ]);
   const leads = (data ?? []) as Lead[];
   const tier = TIERS.find((t) => t.id === p?.tier);
   const branch = BRANCHES.find((b) => b.slug === p?.branch_slug);
@@ -107,7 +111,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         )}
       </div>
 
-      <EcosystemPoints />
+      <EcosystemPoints share={share} />
 
       <section className="mt-10" aria-labelledby="req-h">
         <h2 id="req-h" className="text-2xl font-bold">My requests</h2>
