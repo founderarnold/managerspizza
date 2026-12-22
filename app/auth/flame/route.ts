@@ -34,6 +34,8 @@ export async function GET(request: NextRequest) {
         signedIn = true;
         const now = Math.floor(Date.now() / 1000);
         link = signLink({ sub: who.sub, uid: current.id, since: now, chk: now });
+        // Keep the FLAME PH code on the account, so chats can be listed in the member's FLAME PH Messages (one inbox).
+        if (current.app_metadata?.flame_sub !== who.sub) await admin.auth.admin.updateUserById(current.id, { app_metadata: { ...current.app_metadata, flame_sub: who.sub } });
         // First visit with a FLAME PH account: ask for the business details Manager's Pizza needs.
         const { data: profile } = await admin.from("profiles").select("id").eq("id", current.id).maybeSingle();
         if (!profile) next = `/account/complete?next=${encodeURIComponent(next)}`;

@@ -12,6 +12,7 @@ import { conversationRole, type Conversation } from "@/lib/messages-db";
 import { orderStatus } from "@/lib/orders";
 import { alertCustomer, alertStaff, peso } from "@/lib/notify";
 import { after as after_ } from "next/server";
+import { reportChat } from "@/lib/chat-inbox-server";
 import type { FormState } from "./auth";
 
 const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -364,6 +365,7 @@ export async function startConversation(_: FormState, fd: FormData): Promise<For
       link: { href: `/messages/${c.id}`, label: "Reply" },
     }),
   );
+  after_(() => reportChat(c.id)); // one inbox: show this chat in the customer's FLAME PH Messages
   redirect(`/messages/${c.id}`);
 }
 
@@ -411,6 +413,7 @@ export async function sendMessage(conversationId: string, body: string, clientId
     .from("conversations")
     .update({ last_message_at: now, status: "open", ...(role === "staff" ? { staff_read_at: now } : { customer_read_at: now }) })
     .eq("id", c.id);
+  after_(() => reportChat(c.id)); // one inbox: the customer's row on FLAME PH (new reply, or their own message read)
   return { ok: "sent" };
 }
 
