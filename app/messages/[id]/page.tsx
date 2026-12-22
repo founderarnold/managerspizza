@@ -5,7 +5,7 @@ import { ChevronLeft, Package, Phone } from "lucide-react";
 import { requireViewer } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { getAllBranches } from "@/lib/branches-db";
-import { chatDb, conversationRole, type Conversation, type Message } from "@/lib/messages-db";
+import { chatDb, conversationRole, withPhotoLinks, type Conversation, type Message } from "@/lib/messages-db";
 import { setConversationStatus } from "@/app/actions/shop";
 import { ChatView } from "@/components/messages/ChatView";
 import { reportChat } from "@/lib/chat-inbox-server";
@@ -33,6 +33,8 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   // One inbox: the customer opened unread replies, so their unread count on FLAME PH goes to 0.
   if (side === "customer" && c.last_message_at > c.customer_read_at) after(() => reportChat(id));
   const branch = branches.find((b) => b.slug === c.branch_slug);
+  // Phase 3 (20261224000000) is on the database when the new columns are there.
+  const comforts = !(await db.from("messages").select("removed_at").limit(1)).error;
 
   return (
     <div className="container-x pb-24 pt-4 md:pb-16 md:pt-8">
@@ -65,7 +67,8 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         </div>
       </div>
       <div className="mt-4">
-        <ChatView conversationId={c.id} initial={(msgs ?? []) as Message[]} side={side} />
+        <ChatView conversationId={c.id} me={v.id} initial={await withPhotoLinks((msgs ?? []) as Message[])} side={side}
+          comforts={comforts} />
       </div>
     </div>
   );
