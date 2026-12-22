@@ -8,6 +8,8 @@ import { getAllBranches } from "@/lib/branches-db";
 import { chatDb, conversationRole, type Conversation, type Message } from "@/lib/messages-db";
 import { setConversationStatus } from "@/app/actions/shop";
 import { ChatView } from "@/components/messages/ChatView";
+import { reportChat } from "@/lib/chat-inbox-server";
+import { after } from "next/server";
 
 export const metadata: Metadata = { title: "Conversation", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -28,6 +30,8 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
     c.order_id ? db.from("orders").select("id,reference").eq("id", c.order_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   await db.from("conversations").update(side === "staff" ? { staff_read_at: new Date().toISOString() } : { customer_read_at: new Date().toISOString() }).eq("id", id);
+  // One inbox: the customer opened unread replies, so their unread count on FLAME PH goes to 0.
+  if (side === "customer" && c.last_message_at > c.customer_read_at) after(() => reportChat(id));
   const branch = branches.find((b) => b.slug === c.branch_slug);
 
   return (
