@@ -36,8 +36,11 @@ export function ChatView({ conversationId, initial, side }: { conversationId: st
   }, [draftKey, text]);
   lastIdRef.current = lastId;
 
+  // Scroll only the message list, never the whole page: scrolling the page took people down to the footer when they
+  // sent a message (owner, 22 Dec 2026).
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    const list = endRef.current?.parentElement;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length]);
 
   useEffect(() => {
@@ -78,7 +81,7 @@ export function ChatView({ conversationId, initial, side }: { conversationId: st
   };
 
   return (
-    <div className="card flex min-h-[60dvh] flex-col overflow-hidden">
+    <div className="card flex h-[calc(100dvh-15rem)] min-h-80 flex-col overflow-hidden md:h-[65vh]">
       <div className="flex-1 space-y-3 overflow-y-auto bg-cream/60 p-3 sm:p-4" aria-live="polite">
         {messages.map((m) => {
           const mine = side === "staff" ? m.from_staff : !m.from_staff;
