@@ -5,7 +5,7 @@ import { ChevronLeft, Package, Phone } from "lucide-react";
 import { requireViewer } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { getAllBranches } from "@/lib/branches-db";
-import { conversationRole, type Conversation, type Message } from "@/lib/messages-db";
+import { chatDb, conversationRole, type Conversation, type Message } from "@/lib/messages-db";
 import { setConversationStatus } from "@/app/actions/shop";
 import { ChatView } from "@/components/messages/ChatView";
 
@@ -16,12 +16,13 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const v = await requireViewer(`/messages/${id}`);
   const db = supabaseAdmin()!;
-  const { data } = await db.from("conversations").select("*").eq("id", id).maybeSingle();
+  const read = (await chatDb(v))!; // the signed-in person's own rules (FLAME PH Chat, Phase 1)
+  const { data } = await read.from("conversations").select("*").eq("id", id).maybeSingle();
   const c = data as Conversation | null;
   const side = c ? conversationRole(v, c) : null;
   if (!c || !side) notFound();
   const [{ data: msgs }, branches, { data: customer }, { data: order }] = await Promise.all([
-    db.from("messages").select("*").eq("conversation_id", id).order("id").limit(500),
+    read.from("messages").select("*").eq("conversation_id", id).order("id").limit(500),
     getAllBranches(),
     side === "staff" ? db.from("profiles").select("full_name,mobile,business_name").eq("id", c.user_id).maybeSingle() : Promise.resolve({ data: null }),
     c.order_id ? db.from("orders").select("id,reference").eq("id", c.order_id).maybeSingle() : Promise.resolve({ data: null }),

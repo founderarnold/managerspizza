@@ -17,6 +17,7 @@ import type { FormState } from "./auth";
 const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").trim().slice(0, max);
 const PH_MOBILE = /^(\+?63|0)9\d{2}[\s-]?\d{3}[\s-]?\d{4}$/;
 const DENIED: FormState = { error: "You don't have access to do that." };
+const TOO_FAST = "You're sending messages very fast. Please wait a few minutes and try again.";
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function reference(prefix: string) {
@@ -349,7 +350,12 @@ export async function startConversation(_: FormState, fd: FormData): Promise<For
     .select("id")
     .single();
   if (error || !c) return { error: "We couldn't send your message. Please try again." };
-  await db.from("messages").insert({ conversation_id: c.id, sender_id: v.id, from_staff: false, body });
+  const { error: sendError } = await db.from("messages").insert({ conversation_id: c.id, sender_id: v.id, from_staff: false, body });
+  if (sendError) {
+    // Speed limit (20261223000000) or another failure: don't leave an empty conversation behind.
+    await db.from("conversations").delete().eq("id", c.id);
+    return { error: /message_rate_limit/.test(sendError.message) ? TOO_FAST : "We couldn't send your message. Please try again." };
+  }
   const who = v.profile?.full_name ?? v.email;
   after_(() =>
     alertStaff(branch, {
@@ -362,7 +368,7 @@ export async function startConversation(_: FormState, fd: FormData): Promise<For
 }
 
 /** Send a message in a conversation (customer or staff). */
-export async function sendMessage(conversationId: string, body: string): Promise<FormState> {
+export async function sendMessage(conversationId: string, body: string, clientId?: string): Promise<FormState> {
   const v = await getViewer();
   const db = supabaseAdmin();
   if (!v || !db) return { error: "Please sign in again." };
@@ -375,8 +381,15 @@ export async function sendMessage(conversationId: string, body: string): Promise
   // Email the other side once per burst: skip if this side already wrote in the last 10 minutes.
   const { data: prev } = await db.from("messages").select("from_staff,created_at").eq("conversation_id", c.id).order("id", { ascending: false }).limit(1).maybeSingle();
   const burst = prev && prev.from_staff === (role === "staff") && Date.now() - new Date(prev.created_at).getTime() < 10 * 60 * 1000;
-  const { error } = await db.from("messages").insert({ conversation_id: c.id, sender_id: v.id, from_staff: role === "staff", body: text });
-  if (error) return { error: "Message not sent. Please try again." };
+  // The same client id twice (a retry after a weak signal, or a double tap) is refused by the database: already sent.
+  const cid = clientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clientId) ? clientId : null;
+  const { error } = await db.from("messages").insert({ conversation_id: c.id, sender_id: v.id, from_staff: role === "staff", body: text, ...(cid ? { client_id: cid } : {}) });
+  if (error?.code === "23505") return { ok: "sent" };
+  if (error && /client_id/.test(error.message) && cid) {
+    // Before the 20261223000000 database update: send without the client id.
+    const { error: again } = await db.from("messages").insert({ conversation_id: c.id, sender_id: v.id, from_staff: role === "staff", body: text });
+    if (again) return { error: /message_rate_limit/.test(again.message) ? TOO_FAST : "Message not sent. Please try again." };
+  } else if (error) return { error: /message_rate_limit/.test(error.message) ? TOO_FAST : "Message not sent. Please try again." };
   if (!burst) {
     const preview = text.length > 400 ? `${text.slice(0, 400)}…` : text;
     after_(() =>

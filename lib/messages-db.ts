@@ -1,6 +1,8 @@
 import "server-only";
+import { cache } from "react";
 import { supabaseAdmin } from "./supabase-server";
-import type { Viewer } from "./auth";
+import { supabaseServer } from "./supabase/server";
+import { ADMIN_ROLES, type Viewer } from "./auth";
 
 export interface Conversation {
   id: string;
@@ -24,9 +26,29 @@ export interface Message {
   created_at: string;
 }
 
+/**
+ * The database client for READING chats (FLAME PH Chat, Phase 1). It acts as the signed-in person, so the database's
+ * own rules decide which conversations they can see (customers: their own; staff: their branches, 20261223000000).
+ * Two cases keep the server key, exactly as before: admins listed only in the ADMIN_EMAILS setting (they have no
+ * staff role in the database), and a database that does not have the 20261223000000 update yet.
+ * Writes (send, mark read, open or close) still go through the server after conversationRole() says yes.
+ */
+export const chatDb = cache(async (v: Viewer) => {
+  const admin = supabaseAdmin();
+  const inDbAsAdmin = v.roles.some((r) => ADMIN_ROLES.includes(r.role));
+  if (v.isAdmin && !inDbAsAdmin) return admin;
+  const sb = await supabaseServer();
+  if (!sb) return admin;
+  if (v.isStaff) {
+    const { error } = await sb.rpc("chat_staff_can", { p_branch: null });
+    if (error) return admin; // staff read rules not in this database yet
+  }
+  return sb;
+});
+
 /** Conversations in a staff member's inbox: their branches, or every one for admins. */
 export async function staffConversations(v: Viewer, limit = 200) {
-  const db = supabaseAdmin()!;
+  const db = (await chatDb(v))!;
   let q = db.from("conversations").select("*").order("last_message_at", { ascending: false }).limit(limit);
   if (!v.isAdmin) q = q.in("branch_slug", v.staffBranches ?? []);
   const { data } = await q;
@@ -35,7 +57,7 @@ export async function staffConversations(v: Viewer, limit = 200) {
 
 /** Unread conversations: as a customer, plus (for staff) the ones waiting in their inbox. */
 export async function unreadCount(v: Viewer) {
-  const db = supabaseAdmin();
+  const db = await chatDb(v);
   if (!db) return 0;
   const { data: mine } = await db.from("conversations").select("last_message_at,customer_read_at").eq("user_id", v.id);
   let n = (mine ?? []).filter((c) => c.last_message_at > c.customer_read_at).length;
