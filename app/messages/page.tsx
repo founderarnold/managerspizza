@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Inbox, MessageSquarePlus } from "lucide-react";
 import { requireViewer } from "@/lib/auth";
-import { supabaseAdmin } from "@/lib/supabase-server";
 import { getAllBranches } from "@/lib/branches-db";
 import { formatDate } from "@/lib/leads";
-import type { Conversation } from "@/lib/messages-db";
+import { chatDb, type Conversation } from "@/lib/messages-db";
 
 export const metadata: Metadata = { title: "Messages", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -13,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function MessagesPage() {
   const v = await requireViewer("/messages");
   const [{ data }, branches] = await Promise.all([
-    supabaseAdmin()!.from("conversations").select("*").eq("user_id", v.id).order("last_message_at", { ascending: false }).limit(100),
+    (await chatDb(v))!.from("conversations").select("*").eq("user_id", v.id).order("last_message_at", { ascending: false }).limit(100),
     getAllBranches(),
   ]);
   const list = (data ?? []) as Conversation[];
