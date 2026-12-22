@@ -10,6 +10,7 @@ import { getBranches } from "@/lib/branches-db";
 import { BranchesProvider } from "@/components/BranchesProvider";
 import { ShopProvider } from "@/components/shop/ShopProvider";
 import { SwRegister } from "@/components/SwRegister";
+import { ChatAlerts } from "@/components/messages/ChatSounds";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -79,6 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </ShopProvider>
         </BranchesProvider>
         <SwRegister />
+        <ChatAlerts />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd(branches)) }} />
       </body>
     </html>

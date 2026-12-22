@@ -5,6 +5,7 @@ import { requireViewer } from "@/lib/auth";
 import { getAllBranches } from "@/lib/branches-db";
 import { formatDate } from "@/lib/leads";
 import { chatDb, type Conversation } from "@/lib/messages-db";
+import { ChatSoundToggle } from "@/components/messages/ChatSounds";
 
 export const metadata: Metadata = { title: "Messages", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -20,7 +21,8 @@ export default async function MessagesPage() {
     <div className="container-x pb-16 pt-6 md:pt-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-3xl font-extrabold md:text-4xl">Messages</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ChatSoundToggle />
           {v.isStaff && (
             <Link href="/branch/messages" className="btn-dark"><Inbox size={18} aria-hidden /> Branch inbox</Link>
           )}

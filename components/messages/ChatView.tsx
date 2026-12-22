@@ -5,6 +5,8 @@ import { Loader2, SendHorizontal } from "lucide-react";
 import { sendMessage } from "@/app/actions/shop";
 import type { Message } from "@/lib/messages-db";
 import { scamHint } from "@/lib/scam-check";
+import { playChatSound } from "@/lib/chat-sound";
+import { ChatSoundToggle, OPEN_CHAT } from "@/components/messages/ChatSounds";
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID()
   : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16)));
@@ -43,6 +45,12 @@ export function ChatView({ conversationId, initial, side }: { conversationId: st
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length]);
 
+  // This chat is open: the site-wide alert stays quiet (this screen plays its own sound).
+  useEffect(() => {
+    OPEN_CHAT.id = conversationId;
+    return () => { if (OPEN_CHAT.id === conversationId) OPEN_CHAT.id = null; };
+  }, [conversationId]);
+
   useEffect(() => {
     let stop = false;
     const tick = async () => {
@@ -51,7 +59,10 @@ export function ChatView({ conversationId, initial, side }: { conversationId: st
         const r = await fetch(`/api/messages/${conversationId}?after=${lastIdRef.current}`, { cache: "no-store" });
         if (!r.ok) return;
         const { messages: fresh } = (await r.json()) as { messages: Message[] };
-        if (!stop && fresh.length) setMessages((m) => [...m, ...fresh.filter((f) => !m.some((x) => x.id === f.id))]);
+        if (!stop && fresh.length) {
+          setMessages((m) => [...m, ...fresh.filter((f) => !m.some((x) => x.id === f.id))]);
+          if (fresh.some((f) => (side === "staff" ? !f.from_staff : f.from_staff))) playChatSound("message");
+        }
       } catch {}
     };
     const t = setInterval(tick, 6000);
@@ -72,6 +83,7 @@ export function ChatView({ conversationId, initial, side }: { conversationId: st
       if (res?.error) return setError(res.error);
       pendingId.current = null;
       setText("");
+      playChatSound("sent");
       const r = await fetch(`/api/messages/${conversationId}?after=${lastIdRef.current}`, { cache: "no-store" });
       if (r.ok) {
         const { messages: fresh } = (await r.json()) as { messages: Message[] };
@@ -127,6 +139,7 @@ export function ChatView({ conversationId, initial, side }: { conversationId: st
         </button>
       </form>
       {error && <p role="alert" className="px-3 pb-2 text-sm text-brand-red-deep">{error}</p>}
+      <div className="flex justify-end border-t border-line bg-white px-2"><ChatSoundToggle /></div>
     </div>
   );
 }
