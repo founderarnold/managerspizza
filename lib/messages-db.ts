@@ -24,6 +24,27 @@ export interface Message {
   from_staff: boolean;
   body: string;
   created_at: string;
+  // Phase 3 (20261224000000). Missing before that database update.
+  client_id?: string | null;
+  reply_to?: number | null;
+  edited_at?: string | null;
+  removed_at?: string | null;
+  photo_path?: string | null;
+  /** Made by the server for people who can read this chat: a link to the photo that lasts an hour. */
+  photo_url?: string | null;
+}
+
+export const CHAT_PHOTOS = "chat-photos";
+export const EDIT_MINUTES = 15;
+
+/** Adds a one-hour link to each photo (never for removed messages). The bucket is private; only the server signs. */
+export async function withPhotoLinks(msgs: Message[]): Promise<Message[]> {
+  const admin = supabaseAdmin();
+  const paths = msgs.filter((m) => m.photo_path && !m.removed_at).map((m) => m.photo_path!);
+  if (!admin || !paths.length) return msgs;
+  const { data } = await admin.storage.from(CHAT_PHOTOS).createSignedUrls(paths, 3600);
+  const url = new Map((data ?? []).map((d) => [d.path, d.signedUrl]));
+  return msgs.map((m) => (m.photo_path && !m.removed_at ? { ...m, photo_url: url.get(m.photo_path) ?? null } : { ...m, photo_url: null }));
 }
 
 /**

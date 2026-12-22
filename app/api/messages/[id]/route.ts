@@ -2,7 +2,7 @@ import { after as afterResponse, NextResponse } from "next/server";
 import { reportChat } from "@/lib/chat-inbox-server";
 import { getViewer } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
-import { chatDb, conversationRole, type Conversation } from "@/lib/messages-db";
+import { chatDb, conversationRole, withPhotoLinks, type Conversation, type Message } from "@/lib/messages-db";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +19,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!c || !role) return NextResponse.json({ error: "not found" }, { status: 404 });
   const after = Number(new URL(req.url).searchParams.get("after") ?? 0) || 0;
   const { data } = await read.from("messages").select("*").eq("conversation_id", id).gt("id", after).order("id").limit(200);
+  // Messages edited or removed since the last check (Phase 3). Before that database update this quietly returns none.
+  const since = new URL(req.url).searchParams.get("since");
+  const sinceOk = since && !Number.isNaN(Date.parse(since)) ? new Date(since).toISOString() : null;
+  const { data: changed } = sinceOk
+    ? await read.from("messages").select("*").eq("conversation_id", id).lte("id", after).or(`edited_at.gt.${sinceOk},removed_at.gt.${sinceOk}`).limit(200)
+    : { data: [] };
   await db.from("conversations").update(role === "staff" ? { staff_read_at: new Date().toISOString() } : { customer_read_at: new Date().toISOString() }).eq("id", id);
   // One inbox: the customer just read new replies, so their unread count on FLAME PH goes to 0. Only when something
   // was unread (this runs every few seconds while the chat is open).
   if (role === "customer" && c.last_message_at > c.customer_read_at) afterResponse(() => reportChat(id));
-  return NextResponse.json({ messages: data ?? [], status: c.status }, { headers: { "cache-control": "no-store" } });
+  const [fresh, edits] = await Promise.all([withPhotoLinks((data ?? []) as Message[]), withPhotoLinks((changed ?? []) as Message[])]);
+  return NextResponse.json({ messages: fresh, changed: edits, now: new Date().toISOString(), status: c.status }, { headers: { "cache-control": "no-store" } });
 }

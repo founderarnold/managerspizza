@@ -8,7 +8,7 @@ import { getBranches } from "@/lib/branches-db";
 import { priceSheets } from "@/lib/prices-db";
 import { findVariant } from "@/lib/products";
 import { DELIVERY_METHODS, ORDER_STATUSES, orderTotals, type OrderItem, type OrderStatus, type Payment } from "@/lib/orders";
-import { conversationRole, type Conversation } from "@/lib/messages-db";
+import { CHAT_PHOTOS, EDIT_MINUTES, conversationRole, type Conversation } from "@/lib/messages-db";
 import { orderStatus } from "@/lib/orders";
 import { alertCustomer, alertStaff, peso } from "@/lib/notify";
 import { after as after_ } from "next/server";
@@ -370,7 +370,7 @@ export async function startConversation(_: FormState, fd: FormData): Promise<For
 }
 
 /** Send a message in a conversation (customer or staff). */
-export async function sendMessage(conversationId: string, body: string, clientId?: string): Promise<FormState> {
+export async function sendMessage(conversationId: string, body: string, clientId?: string, extra?: { replyTo?: number | null; photoPath?: string | null }): Promise<FormState> {
   const v = await getViewer();
   const db = supabaseAdmin();
   if (!v || !db) return { error: "Please sign in again." };
@@ -385,7 +385,17 @@ export async function sendMessage(conversationId: string, body: string, clientId
   const burst = prev && prev.from_staff === (role === "staff") && Date.now() - new Date(prev.created_at).getTime() < 10 * 60 * 1000;
   // The same client id twice (a retry after a weak signal, or a double tap) is refused by the database: already sent.
   const cid = clientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clientId) ? clientId : null;
-  const { error } = await db.from("messages").insert({ conversation_id: c.id, sender_id: v.id, from_staff: role === "staff", body: text, ...(cid ? { client_id: cid } : {}) });
+  // Phase 3: a reply must point at a message in this chat; a photo must be one uploaded into this chat's folder.
+  const comforts: Record<string, unknown> = {};
+  if (extra?.replyTo && Number.isInteger(extra.replyTo)) {
+    const { data: r } = await db.from("messages").select("id").eq("id", extra.replyTo).eq("conversation_id", c.id).maybeSingle();
+    if (r) comforts.reply_to = r.id;
+  }
+  if (extra?.photoPath) {
+    if (!photoPathOk(c.id, extra.photoPath)) return { error: "That photo didn't upload. Please attach it again." };
+    comforts.photo_path = extra.photoPath;
+  }
+  const { error } = await db.from("messages").insert({ conversation_id: c.id, sender_id: v.id, from_staff: role === "staff", body: text, ...(cid ? { client_id: cid } : {}), ...comforts });
   if (error?.code === "23505") return { ok: "sent" };
   if (error && /client_id/.test(error.message) && cid) {
     // Before the 20261223000000 database update: send without the client id.
@@ -415,6 +425,37 @@ export async function sendMessage(conversationId: string, body: string, clientId
     .eq("id", c.id);
   after_(() => reportChat(c.id)); // one inbox: the customer's row on FLAME PH (new reply, or their own message read)
   return { ok: "sent" };
+}
+
+/** Photo paths this server makes: <conversation id>/<random id>.<ext>. */
+const photoPathOk = (conv: string, p: string) => new RegExp(`^${conv}/[0-9a-f-]{36}\\.(jpg|png|webp|heic)$`).test(p);
+
+/** Your own message: change the text within 15 minutes of sending (Phase 3). */
+export async function editMessage(messageId: number, body: string): Promise<FormState> {
+  const v = await getViewer();
+  const db = supabaseAdmin();
+  if (!v || !db) return { error: "Please sign in again." };
+  const text = body.trim().slice(0, 4000);
+  if (!text) return { error: "Please write a message." };
+  const { data: m } = await db.from("messages").select("id,sender_id,created_at,removed_at").eq("id", messageId).maybeSingle();
+  if (!m || m.sender_id !== v.id || m.removed_at) return DENIED;
+  if (Date.now() - new Date(m.created_at).getTime() > EDIT_MINUTES * 60 * 1000) return { error: "Messages can be edited for 15 minutes after sending. You can still remove it." };
+  const { error } = await db.from("messages").update({ body: text, edited_at: new Date().toISOString() }).eq("id", m.id);
+  return error ? { error: "Not saved. Please try again." } : { ok: "saved" };
+}
+
+/** Your own message: remove it for both sides. It shows "Message removed", and its photo is deleted (Phase 3). */
+export async function removeMessage(messageId: number): Promise<FormState> {
+  const v = await getViewer();
+  const db = supabaseAdmin();
+  if (!v || !db) return { error: "Please sign in again." };
+  const { data: m } = await db.from("messages").select("id,sender_id,photo_path,removed_at").eq("id", messageId).maybeSingle();
+  if (!m || m.sender_id !== v.id) return DENIED;
+  if (m.removed_at) return { ok: "removed" };
+  const { error } = await db.from("messages").update({ body: "Message removed", removed_at: new Date().toISOString(), edited_at: null, photo_path: null }).eq("id", m.id);
+  if (error) return { error: "Not removed. Please try again." };
+  if (m.photo_path) await db.storage.from(CHAT_PHOTOS).remove([m.photo_path]);
+  return { ok: "removed" };
 }
 
 /** Staff: close or reopen a conversation. */
