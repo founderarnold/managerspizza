@@ -7,13 +7,12 @@ import type { Message } from "@/lib/messages-db";
 import { scamHint } from "@/lib/scam-check";
 import { playChatSound } from "@/lib/chat-sound";
 import { ChatSoundToggle, OPEN_CHAT } from "@/components/messages/ChatSounds";
+import { TranslateButton, useChatT } from "@/components/messages/ChatLanguage";
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID()
   : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16)));
-const SCAM: Record<"payment" | "secret", string> = {
-  payment: "Be careful: pay only through your official Manager's Pizza order and the payment methods on it. Never send money to a number or account given in chat unless you have checked it with the branch.",
-  secret: "Never share a one-time code (OTP), PIN, CVV or password with anyone. Manager's Pizza never asks for these in chat.",
-};
+// Scam warnings come from the shared chat words (Phase 6): chat.scam_pay_site and chat.scam_secret_site.
+const SITE = "Manager's Pizza";
 
 const time = (iso: string) =>
   new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -38,7 +37,12 @@ async function shrinkPhoto(file: File): Promise<Blob> {
  * Chat bubbles with a composer. Polls for new messages every 6 seconds while the page is open.
  * Phase 3 (when `comforts` is on): send a photo, reply to one message, edit your message for 15 minutes, remove it.
  */
-export function ChatView({ conversationId, initial, side, me, comforts = false }: { conversationId: string; initial: Message[]; side: "customer" | "staff"; me?: string; comforts?: boolean }) {
+export function ChatView({ conversationId, initial, side, me, comforts = false, translate = false }: {
+  conversationId: string; initial: Message[]; side: "customer" | "staff"; me?: string; comforts?: boolean;
+  /** Phase 6: "Translate" under the other side's messages (every chat here is a business chat), when the site has a key. */
+  translate?: boolean;
+}) {
+  const { t } = useChatT();
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
@@ -124,20 +128,20 @@ export function ChatView({ conversationId, initial, side, me, comforts = false }
   };
   const remove = (m: Message) => {
     setMenuFor(null);
-    if (!window.confirm("Remove this message for both of you? It will show \"Message removed\".")) return;
+    if (!window.confirm(t("chat.remove_confirm"))) return;
     startTransition(async () => {
       const res = await removeMessage(m.id);
       if (res?.error) return setError(res.error);
-      setMessages((l) => l.map((x) => (x.id === m.id ? { ...x, body: "Message removed", removed_at: new Date().toISOString(), photo_path: null, photo_url: null } : x)));
+      setMessages((l) => l.map((x) => (x.id === m.id ? { ...x, body: t("chat.removed"), removed_at: new Date().toISOString(), photo_path: null, photo_url: null } : x)));
     });
   };
   const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(f.type)) return setError("Please send a photo (JPG, PNG, WEBP or HEIC).");
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(f.type)) return setError(t("chat.photo_type"));
     const blob = await shrinkPhoto(f);
-    if (blob.size > 4 * 1024 * 1024) return setError("That photo is over 4 MB. Please send a smaller one.");
+    if (blob.size > 4 * 1024 * 1024) return setError(t("chat.photo_too_big"));
     setError(null);
     if (photo) URL.revokeObjectURL(photo.url);
     setPhoto({ blob, url: URL.createObjectURL(blob) });
@@ -146,7 +150,7 @@ export function ChatView({ conversationId, initial, side, me, comforts = false }
     if (editing) return saveEdit();
     const typed = text.trim();
     if (!typed && !photo) return;
-    const body = typed || "📷 Photo";
+    const body = typed || "📷 Photo"; // the saved text stays the same in every language (it marks a photo-only message)
     setError(null);
     startTransition(async () => {
       let photoPath: string | null = null;
@@ -155,7 +159,7 @@ export function ChatView({ conversationId, initial, side, me, comforts = false }
         fd.append("photo", new File([photo.blob], photo.blob.type === "image/jpeg" ? "photo.jpg" : "photo", { type: photo.blob.type || "image/jpeg" }));
         const up = await fetch(`/api/messages/${conversationId}/photo`, { method: "POST", body: fd }).catch(() => null);
         const j = up ? ((await up.json().catch(() => ({}))) as { path?: string; error?: string }) : {};
-        if (!up?.ok || !j.path) return setError(j.error ?? "That photo didn't upload. Please try again.");
+        if (!up?.ok || !j.path) return setError(j.error ?? t("chat.photo_failed"));
         photoPath = j.path;
       }
       pendingId.current ??= newId();
@@ -184,35 +188,36 @@ export function ChatView({ conversationId, initial, side, me, comforts = false }
           return (
             <div key={m.id} id={`m-${m.id}`} className={`relative flex ${mine ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 sm:max-w-[70%] ${gone ? "bg-white/70 italic text-muted" : mine ? "rounded-br-md bg-brand-red-deep text-white" : "rounded-bl-md bg-white shadow-soft"}`}>
-                {!mine && <p className="mb-0.5 text-[11px] font-semibold text-brand-red-deep">{m.from_staff ? "Manager's Pizza" : "Customer"}</p>}
+                {!mine && <p className="mb-0.5 text-[11px] font-semibold text-brand-red-deep">{m.from_staff ? SITE : t("chat.customer")}</p>}
                 {m.reply_to && !gone && (
                   <p className={`mb-1.5 line-clamp-2 rounded-lg border-l-4 border-amber-400 px-2 py-1 text-xs ${mine ? "bg-white/15" : "bg-cream"}`}>
-                    {quoted ? (quoted.removed_at ? "Message removed" : quoted.body) : "Earlier message"}
+                    {quoted ? (quoted.removed_at ? t("chat.removed") : quoted.body) : t("chat.earlier_message")}
                   </p>
                 )}
                 {m.photo_url && !gone && (
-                  <a href={m.photo_url} target="_blank" rel="noopener noreferrer" aria-label="Open the photo full size" className="mb-1.5 block overflow-hidden rounded-xl">
+                  <a href={m.photo_url} target="_blank" rel="noopener noreferrer" aria-label={t("chat.open_photo")} className="mb-1.5 block overflow-hidden rounded-xl">
                     {/* eslint-disable-next-line @next/next/no-img-element -- private one-hour link */}
-                    <img src={m.photo_url} alt="Photo in this chat" loading="lazy" className="max-h-72 w-auto max-w-full object-contain" />
+                    <img src={m.photo_url} alt={t("chat.photo_alt")} loading="lazy" className="max-h-72 w-auto max-w-full object-contain" />
                   </a>
                 )}
                 {!(m.photo_url && m.body === "📷 Photo") && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.body}</p>}
-                <p className={`mt-1 text-right text-[11px] ${mine && !gone ? "text-white/70" : "text-muted"}`}>{time(m.created_at)}{m.edited_at && !gone ? " · Edited" : ""}</p>
+                <p className={`mt-1 text-right text-[11px] ${mine && !gone ? "text-white/70" : "text-muted"}`}>{time(m.created_at)}{m.edited_at && !gone ? ` · ${t("chat.edited")}` : ""}</p>
+                {translate && !mine && !gone && !(m.photo_url && m.body === "📷 Photo") && <TranslateButton messageId={String(m.id)} />}
                 {!mine && !gone && scamHint(m.body) && (
-                  <p role="note" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">⚠️ {SCAM[scamHint(m.body)!]}</p>
+                  <p role="note" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">⚠️ {t(scamHint(m.body) === "secret" ? "chat.scam_secret_site" : "chat.scam_pay_site", { site: SITE })}</p>
                 )}
               </div>
               {comforts && !gone && (
                 <button type="button" onClick={() => { setMenuAt(Date.now()); setMenuFor(menuFor === m.id ? null : m.id); }} aria-haspopup="menu" aria-expanded={menuFor === m.id}
-                  aria-label="Message options: reply, edit, remove" className={`inline-flex h-11 w-11 shrink-0 items-center justify-center self-end rounded-full text-lg font-bold text-muted hover:bg-white ${mine ? "order-first" : ""}`}>⋯</button>
+                  aria-label={t("chat.options")} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center self-end rounded-full text-lg font-bold text-muted hover:bg-white ${mine ? "order-first" : ""}`}>⋯</button>
               )}
               {menuFor === m.id && (
                 <div role="menu" className={`absolute top-full z-10 mt-1 w-44 overflow-hidden rounded-2xl border border-line bg-white text-sm font-semibold shadow-lg ${mine ? "right-0" : "left-0"}`}>
-                  <button type="button" role="menuitem" className="flex min-h-11 w-full items-center px-3 hover:bg-cream" onClick={() => { setMenuFor(null); setEditing(null); setReplyTo(m); }}>↩️ Reply</button>
+                  <button type="button" role="menuitem" className="flex min-h-11 w-full items-center px-3 hover:bg-cream" onClick={() => { setMenuFor(null); setEditing(null); setReplyTo(m); }}>↩️ {t("chat.reply")}</button>
                   {own && !m.photo_path && menuAt - new Date(m.created_at).getTime() < EDIT_MS && (
-                    <button type="button" role="menuitem" className="flex min-h-11 w-full items-center px-3 hover:bg-cream" onClick={() => { setMenuFor(null); setReplyTo(null); setEditing(m); setText(m.body); }}>✏️ Edit</button>
+                    <button type="button" role="menuitem" className="flex min-h-11 w-full items-center px-3 hover:bg-cream" onClick={() => { setMenuFor(null); setReplyTo(null); setEditing(m); setText(m.body); }}>✏️ {t("chat.edit")}</button>
                   )}
-                  {own && <button type="button" role="menuitem" className="flex min-h-11 w-full items-center px-3 text-brand-red-deep hover:bg-cream" onClick={() => remove(m)}>🗑️ Remove</button>}
+                  {own && <button type="button" role="menuitem" className="flex min-h-11 w-full items-center px-3 text-brand-red-deep hover:bg-cream" onClick={() => remove(m)}>🗑️ {t("chat.remove")}</button>}
                 </div>
               )}
             </div>
@@ -224,13 +229,13 @@ export function ChatView({ conversationId, initial, side, me, comforts = false }
         <div className="flex items-center gap-2 border-t border-line bg-white px-3 pt-2 text-sm">
           {photo && (
             // eslint-disable-next-line @next/next/no-img-element -- local preview of the picked photo
-            <img src={photo.url} alt="Photo to send" className="h-14 w-14 rounded-lg object-cover" />
+            <img src={photo.url} alt={t("chat.photo")} className="h-14 w-14 rounded-lg object-cover" />
           )}
           <p className="line-clamp-2 min-w-0 flex-1 border-l-4 border-amber-400 pl-2">
-            <span className="block text-xs font-bold">{editing ? "Editing your message" : replyTo ? "Replying to" : "Photo"}</span>
-            {editing ? editing.body : replyTo ? (replyTo.removed_at ? "Message removed" : replyTo.body) : "Add a message, or tap Send."}
+            <span className="block text-xs font-bold">{editing ? t("chat.editing") : replyTo ? t("chat.replying_to_plain") : t("chat.photo")}</span>
+            {editing ? editing.body : replyTo ? (replyTo.removed_at ? t("chat.removed") : replyTo.body) : t("chat.add_or_send")}
           </p>
-          <button type="button" aria-label="Cancel" className="inline-flex h-11 w-11 items-center justify-center" onClick={() => {
+          <button type="button" aria-label={t("chat.cancel")} className="inline-flex h-11 w-11 items-center justify-center" onClick={() => {
             if (editing) { setEditing(null); setText(""); }
             else if (replyTo) setReplyTo(null);
             else if (photo) { URL.revokeObjectURL(photo.url); setPhoto(null); }
@@ -247,10 +252,10 @@ export function ChatView({ conversationId, initial, side, me, comforts = false }
         {comforts && !editing && (
           <>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="sr-only" tabIndex={-1} aria-hidden onChange={onPick} />
-            <button type="button" onClick={() => fileRef.current?.click()} aria-label="Send a photo" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand-red-deep hover:bg-cream"><Camera size={20} aria-hidden /></button>
+            <button type="button" onClick={() => fileRef.current?.click()} aria-label={t("chat.send_photo")} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-brand-red-deep hover:bg-cream"><Camera size={20} aria-hidden /></button>
           </>
         )}
-        <label className="sr-only" htmlFor="chat-input">Message</label>
+        <label className="sr-only" htmlFor="chat-input">{t("chat.message")}</label>
         <textarea
           id="chat-input"
           value={text}
@@ -262,10 +267,10 @@ export function ChatView({ conversationId, initial, side, me, comforts = false }
             }
           }}
           rows={1}
-          placeholder="Write a message…"
-          className="max-h-40 min-h-11 flex-1 resize-none rounded-2xl border border-line px-3.5 py-2.5 text-base focus:border-ink focus:outline-none"
+          placeholder={t("chat.placeholder")}
+          className="max-h-40 min-h-12 flex-1 resize-none rounded-2xl border border-line px-3.5 py-2.5 text-base focus:border-ink focus:outline-none"
         />
-        <button type="submit" disabled={pending || (!text.trim() && !photo)} aria-label={editing ? "Save edit" : "Send"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-red-deep text-white disabled:opacity-40">
+        <button type="submit" disabled={pending || (!text.trim() && !photo)} aria-label={editing ? t("chat.save_edit") : t("chat.send")} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-red-deep text-white disabled:opacity-40">
           {pending ? <Loader2 size={18} className="animate-spin" /> : <SendHorizontal size={18} />}
         </button>
       </form>
