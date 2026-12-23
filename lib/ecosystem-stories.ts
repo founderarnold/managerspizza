@@ -64,10 +64,17 @@ export function storyHandoff(item: Pick<StoryItem, "storyUrl">, said = ""): stri
   return t ? `${item.storyUrl}${item.storyUrl.includes("?") ? "&" : "?"}say=${encodeURIComponent(t)}` : item.storyUrl;
 }
 
-/** Reads the shared stories on the server (cached 2 minutes). Never throws: an empty list if FLAME PH can't be reached. */
+/** The story's FLAME PH post: the part of its id before ":" (which photo of the post). */
+export const storyPostId = (item: Pick<StoryItem, "id">) => item.id.split(":")[0];
+
+/**
+ * Reads the shared stories on the server (cached 2 minutes). Never throws: an empty list if FLAME PH can't be reached.
+ * 23 Dec 2026: waits up to 4 seconds (was 2.5, which a slow first answer from flameph.org missed and the home page then
+ * kept the empty row for 5 minutes); an empty row asks again from the page (components/EcosystemStories.tsx).
+ */
 export async function fetchSharedStories(): Promise<SharedStory[]> {
   try {
-    const r = await fetch(STORIES_API, { next: { revalidate: 120 }, signal: AbortSignal.timeout(2500) });
+    const r = await fetch(STORIES_API, { next: { revalidate: 120 }, signal: AbortSignal.timeout(4000) });
     return r.ok ? cleanStories(await r.json()) : [];
   } catch {
     return [];

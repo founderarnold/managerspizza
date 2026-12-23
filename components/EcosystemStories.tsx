@@ -4,7 +4,21 @@ import { ImagePlus, Plus, User } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import "@/lib/story-viewer.js";
-import { CREATE_STORY_URL, storyHandoff, type SharedStory, type StoryItem } from "@/lib/ecosystem-stories";
+import { storyAction, type StoryActionResult } from "@/app/actions/stories";
+import { CREATE_STORY_URL, cleanStories, storyPostId, type SharedStory, type StoryItem } from "@/lib/ecosystem-stories";
+
+// What the member sees when a heart or a reply can't be saved (23 Dec 2026). Never a jump to flameph.org.
+const SAY: Record<Exclude<StoryActionResult, "ok">, string> = {
+  signin: "Please sign in to react or reply.",
+  flame: "Sign in with your FLAME PH account to react or reply to stories.",
+  failed: "Not sent. Please check your connection and try again.",
+  blocked: "You can't react or reply to this member.",
+  slow_down: "You're replying very fast. Please wait a few minutes.",
+  words: "Your reply has words FLAME PH doesn't allow. Please change it.",
+  not_found: "This story is no longer available.",
+  off: "Story replies are paused for now. Please try again later.",
+};
+const say = (r: StoryActionResult): true | string => (r === "ok" ? true : SAY[r]);
 
 type Viewer = { open(o: Record<string, unknown>): boolean; seen(id: string): boolean; allSeen(ids: string[]): boolean };
 const viewer = () => (typeof window === "undefined" ? null : (window as unknown as { FlameStoryViewer?: Viewer }).FlameStoryViewer ?? null);
@@ -13,9 +27,23 @@ const viewer = () => (typeof window === "undefined" ? null : (window as unknown 
  * Home top like flameph.org's (owner, 20 Dec 2026): "What's your next move?" with a photo button, then Stories:
  * Create story first, then FLAME PH posts their authors chose to also show on ManagersPizza.com. Tapping a story
  * opens it full screen (22 Dec 2026, lib/story-viewer.js, the same viewer as flameph.org): several stories per member,
- * sounds, and reactions or replies that open the story on flameph.org, where the member is signed in.
+ * sounds. Since 23 Dec 2026 (owner: stories must work like flameph.org's, with no flameph.org screen popping up) a heart
+ * or a reply is sent by this site's server to flameph.org's (app/actions/stories.ts), and the member stays here.
+ * An empty row (FLAME PH was slow when the page was made) asks again from the page.
  */
-export function EcosystemStories({ stories }: { stories: SharedStory[] }) {
+export function EcosystemStories({ stories: first }: { stories: SharedStory[] }) {
+  const [stories, setStories] = useState(first);
+  const [retrying, setRetrying] = useState(first.length === 0);
+  useEffect(() => {
+    if (first.length) return;
+    let live = true;
+    fetch("/api/stories", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (live && j) setStories(cleanStories(j)); })
+      .catch(() => {})
+      .finally(() => { if (live) setRetrying(false); });
+    return () => { live = false; };
+  }, [first.length]);
   const [seen, setSeen] = useState<Record<string, boolean>>({});
   const refresh = () => {
     const v = viewer();
@@ -30,19 +58,24 @@ export function EcosystemStories({ stories }: { stories: SharedStory[] }) {
   const show = (n: number) => {
     const v = viewer();
     if (!v) return;
-    const first = Math.max(0, stories[n].items.findIndex((i) => !v.seen(i.id)));
+    const start = Math.max(0, stories[n].items.findIndex((i) => !v.seen(i.id)));
     const groups = stories.map((s) => ({ key: s.id, name: s.name, avatar: s.avatar, profileUrl: null, own: false, items: s.items }));
-    v.open({ groups, group: n, item: first, mode: "partner", addUrl: CREATE_STORY_URL, onClose: refresh, handoff: (it: StoryItem, said: string) => storyHandoff(it, said) });
+    v.open({
+      groups, group: n, item: start, mode: "partner", addUrl: CREATE_STORY_URL, onClose: refresh,
+      react: async (it: StoryItem, kind: string | null) => say(await storyAction(kind ? { action: "react", post: storyPostId(it), kind } : { action: "unreact", post: storyPostId(it) }).catch(() => "failed" as const)),
+      reply: async (it: StoryItem, text: string) => say(await storyAction({ action: "reply", post: storyPostId(it), text }).catch(() => "failed" as const)),
+      sentLabel: (name: string) => `Sent to ${name} in FLAME PH Messages`,
+    });
   };
   const card = "relative block h-48 w-28 shrink-0 snap-start overflow-hidden rounded-xl border border-line sm:h-56 sm:w-32";
   return (
     <div className="container-x space-y-3 py-4" data-home="ecosystem-top">
       <section aria-label="What's your next move?" className="flex items-center gap-2.5 rounded-2xl border border-line bg-white px-3 py-3">
-        <Link href="/account" aria-label="Your account" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-brand-yellow"><User size={22} aria-hidden /></Link>
-        <Link href="/start-a-business" className="flex min-h-11 min-w-0 flex-1 items-center rounded-full border border-line bg-sand px-3.5 text-sm text-ink/80 hover:bg-brand-yellow-soft">
+        <Link href="/account" aria-label="Your account" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink text-brand-yellow"><User size={22} aria-hidden /></Link>
+        <Link href="/start-a-business" className="flex min-h-12 min-w-0 flex-1 items-center rounded-full border border-line bg-sand px-3.5 text-base text-ink/80 hover:bg-brand-yellow-soft">
           <span className="truncate">What&apos;s your next move?</span>
         </Link>
-        <a href={CREATE_STORY_URL} aria-label="Post a photo story on FLAME PH" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-success hover:bg-sand">
+        <a href={CREATE_STORY_URL} aria-label="Post a photo story on FLAME PH" className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-success hover:bg-sand">
           <ImagePlus size={26} aria-hidden />
         </a>
       </section>
@@ -80,7 +113,8 @@ export function EcosystemStories({ stories }: { stories: SharedStory[] }) {
             </li>
             );
           })}
-          {stories.length === 0 && (
+          {stories.length === 0 && retrying && [0, 1, 2].map((k) => <li key={k} aria-hidden className="h-48 w-28 shrink-0 animate-pulse rounded-xl bg-sand sm:h-56 sm:w-32" />)}
+          {stories.length === 0 && !retrying && (
             <li className="flex h-48 w-44 shrink-0 items-center rounded-xl border border-dashed border-line p-3 text-sm text-muted sm:h-56">Photo and video posts from FLAME PH members show here when they choose to share them. Be the first: tap Create story.</li>
           )}
         </ul>
