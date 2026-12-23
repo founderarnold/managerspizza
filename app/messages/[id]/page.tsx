@@ -12,6 +12,10 @@ import { reportChat } from "@/lib/chat-inbox-server";
 import { after } from "next/server";
 import { ChatLangPicker, ChatWordsProvider } from "@/components/messages/ChatLanguage";
 import { getChatWords, translateConfigured } from "@/lib/chat-words";
+import { canTakeOver, chatNotes, handlerNames, minutesUntilTakeOver, needsOwnerRow, quickReplies, teamDb, teamLevel, teamMembers, teamStates } from "@/lib/team-inbox";
+import { TEAM_LABELS } from "@/lib/team-labels";
+import { AddMeAsOwner, TeamPanel, type TeamPanelProps } from "@/components/messages/TeamPanel";
+import type { TeamChatProps } from "@/components/messages/ChatView";
 
 export const metadata: Metadata = { title: "Conversation", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -40,6 +44,30 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   // Phase 6: chat words in English, Taglish or Bisaya; Translate (every chat here is with a branch: a business chat).
   const { lang, words, t } = await getChatWords();
   const translate = translateConfigured();
+  // Team inbox (20261225000000), staff side only. Read as the signed-in person: the database decides.
+  const sb = side === "staff" ? await teamDb() : null;
+  const level = sb ? teamLevel(v, c.branch_slug) : null;
+  let panel: TeamPanelProps | null = null;
+  let team: TeamChatProps | undefined;
+  if (sb && level) {
+    const [states, notes, members, quick] = await Promise.all([teamStates(sb, [c.id]), chatNotes(sb, c.id), teamMembers(sb, c.branch_slug), quickReplies(sb, c.branch_slug)]);
+    const s = states.get(c.id);
+    const names = await handlerNames(sb, [s?.assigned_to, ...notes.map((n) => n.author_id)]);
+    const handler = s?.assigned_to ? { id: s.assigned_to, name: names.get(s.assigned_to) ?? "A teammate" } : null;
+    const canTake = canTakeOver(level, s, v.id);
+    panel = {
+      conversationId: c.id, me: v.id, level, label: s?.label ?? "new", handler, canTake,
+      followUp: s?.follow_up_at ? { at: s.follow_up_at, note: s.follow_up_note } : null,
+      members, branch: c.branch_slug, branches: branches.map((b) => ({ slug: b.slug, city: b.city })),
+      notes: notes.map((n) => ({ id: n.id, kind: n.kind, body: n.body, created_at: n.created_at, author: n.author_id ? names.get(n.author_id) ?? null : null })),
+    };
+    team = {
+      locked: handler && handler.id !== v.id ? { name: handler.name, canTake, waitMinutes: minutesUntilTakeOver(s) } : null,
+      quickReplies: quick.map((q) => ({ shortcut: q.shortcut, body: q.body })),
+      customerFirstName: customer?.full_name?.trim().split(/\s+/)[0] ?? null,
+    };
+  }
+  const label = panel ? TEAM_LABELS.find((l) => l.id === panel.label) : null;
 
   return (
     <ChatWordsProvider lang={lang} words={words}>
@@ -72,11 +100,22 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
           )}
         </div>
       </div>
-      <div className="mt-4">
-        <ChatView conversationId={c.id} me={v.id} initial={await withPhotoLinks((msgs ?? []) as Message[])} side={side}
-          comforts={comforts} translate={translate} />
+      {panel && (
+        <a href="#team" className="mt-3 flex min-h-12 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm lg:hidden">
+          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${label?.tone ?? ""}`}>{label?.label}</span>
+          <span className="min-w-0 flex-1 truncate">Handled by <b>{panel.handler ? (panel.handler.id === v.id ? "you" : panel.handler.name) : "nobody yet"}</b>{panel.notes.some((n) => n.kind === "note") ? ` · ${panel.notes.filter((n) => n.kind === "note").length} notes` : ""}</span>
+          <span className="font-semibold text-brand-red-deep">Team tools ↓</span>
+        </a>
+      )}
+      {side === "staff" && sb && !level && needsOwnerRow(v) && <div className="mt-4"><AddMeAsOwner /></div>}
+      <div className={panel ? "mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start" : "mt-4"}>
+        <div>
+          <ChatView conversationId={c.id} me={v.id} initial={await withPhotoLinks((msgs ?? []) as Message[])} side={side}
+            comforts={comforts} translate={translate} team={team} />
+          <ChatLangPicker translate={translate} className="mt-3" />
+        </div>
+        {panel && <div id="team" className="scroll-mt-4"><TeamPanel {...panel} /></div>}
       </div>
-      <ChatLangPicker translate={translate} className="mt-3" />
     </div>
     </ChatWordsProvider>
   );

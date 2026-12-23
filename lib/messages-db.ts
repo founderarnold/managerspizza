@@ -30,6 +30,9 @@ export interface Message {
   edited_at?: string | null;
   removed_at?: string | null;
   photo_path?: string | null;
+  // Team inbox (20261225000000): the staff member's first name, and greeting / away messages.
+  staff_name?: string | null;
+  auto_kind?: "greeting" | "away" | null;
   /** Made by the server for people who can read this chat: a link to the photo that lasts an hour. */
   photo_url?: string | null;
 }

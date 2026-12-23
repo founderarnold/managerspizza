@@ -397,6 +397,8 @@ export async function sendMessage(conversationId: string, body: string, clientId
   }
   const { error } = await db.from("messages").insert({ conversation_id: c.id, sender_id: v.id, from_staff: role === "staff", body: text, ...(cid ? { client_id: cid } : {}), ...comforts });
   if (error?.code === "23505") return { ok: "sent" };
+  // Team inbox (20261225000000): a teammate is handling this chat. The chat page shows who, with Take over.
+  if (error && /chat_handled_by_other/.test(error.message)) return { error: "A teammate is handling this chat. Tap Take over first to reply." };
   if (error && /client_id/.test(error.message) && cid) {
     // Before the 20261223000000 database update: send without the client id.
     const { error: again } = await db.from("messages").insert({ conversation_id: c.id, sender_id: v.id, from_staff: role === "staff", body: text });
