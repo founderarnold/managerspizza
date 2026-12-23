@@ -36,8 +36,9 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
     c.order_id ? db.from("orders").select("id,reference").eq("id", c.order_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   await db.from("conversations").update(side === "staff" ? { staff_read_at: new Date().toISOString() } : { customer_read_at: new Date().toISOString() }).eq("id", id);
-  // One inbox: the customer opened unread replies, so their unread count on FLAME PH goes to 0.
-  if (side === "customer" && c.last_message_at > c.customer_read_at) after(() => reportChat(id));
+  // One inbox: the customer opened the chat, so their unread count on FLAME PH goes to 0. Sent on every open (not only
+  // when this site saw something unread), so a count FLAME PH still shows from before is put right too.
+  if (side === "customer") after(() => reportChat(id));
   const branch = branches.find((b) => b.slug === c.branch_slug);
   // Phase 3 (20261224000000) is on the database when the new columns are there.
   const comforts = !(await db.from("messages").select("removed_at").limit(1)).error;

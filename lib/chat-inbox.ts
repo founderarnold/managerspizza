@@ -21,3 +21,13 @@ export function customerRow(c: ChatInfo, sub: string, unread: number) {
     last_at: new Date(c.last_message_at).toISOString(),
   };
 }
+
+/**
+ * Unread replies for the customer's FLAME PH row (23 Dec 2026). Counts branch messages after the later of "read at" and
+ * the customer's own last message: writing back means you read what came before. The greeting and away message are
+ * written by the database in the same moment as the customer's message, so they never count. Times are ISO strings.
+ */
+export function customerUnread(staffTimes: string[], readAt: string, ownLastAt: string | null): number {
+  const seen = Math.max(Date.parse(readAt) || 0, ownLastAt ? Date.parse(ownLastAt) || 0 : 0);
+  return staffTimes.filter((t) => Date.parse(t) > seen).length;
+}

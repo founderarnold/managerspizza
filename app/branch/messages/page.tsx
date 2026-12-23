@@ -9,6 +9,7 @@ import { staffConversations } from "@/lib/messages-db";
 import { handlerNames, needsOwnerRow, teamDb, teamLevel, teamStates, type TeamState } from "@/lib/team-inbox";
 import { TEAM_LABELS, phTime } from "@/lib/team-labels";
 import { AddMeAsOwner } from "@/components/messages/TeamPanel";
+import { LiveChatList } from "@/components/messages/ChatSounds";
 
 export const metadata: Metadata = { title: "Branch inbox", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -50,6 +51,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="container-x pb-16 pt-6 md:pt-10">
+      <LiveChatList />
       <Link href="/branch" className="inline-flex min-h-12 items-center gap-1 text-sm font-medium text-muted hover:text-ink">
         <ChevronLeft size={16} aria-hidden /> Branch dashboard
       </Link>

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname } from "next/navigation";
 import { priceKey } from "@/lib/products";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { UNREAD_EVENT, unreadFrom } from "@/lib/unread-live";
 
 export interface Me {
   signedIn: boolean;
@@ -68,6 +69,15 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     });
     return () => data.subscription.unsubscribe();
   }, [refreshMe]);
+  // The Messages badge follows every unread check (ChatAlerts), not only page changes.
+  useEffect(() => {
+    const onCount = (e: Event) => {
+      const n = unreadFrom(e);
+      if (n !== null) setMe((m) => (m?.signedIn && m.unread !== n ? { ...m, unread: n } : m));
+    };
+    window.addEventListener(UNREAD_EVENT, onCount);
+    return () => window.removeEventListener(UNREAD_EVENT, onCount);
+  }, []);
   useEffect(() => {
     if (loaded) refreshMe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
