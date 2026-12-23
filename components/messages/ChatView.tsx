@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Camera, Loader2, SendHorizontal, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Camera, Loader2, Lock, SendHorizontal, X, Zap } from "lucide-react";
 import { editMessage, removeMessage, sendMessage } from "@/app/actions/shop";
+import { takeChat } from "@/app/actions/team";
+import { fillQuickReply, matchQuickReplies } from "@/lib/team-labels";
 import type { Message } from "@/lib/messages-db";
 import { scamHint } from "@/lib/scam-check";
 import { playChatSound } from "@/lib/chat-sound";
@@ -37,12 +40,23 @@ async function shrinkPhoto(file: File): Promise<Blob> {
  * Chat bubbles with a composer. Polls for new messages every 6 seconds while the page is open.
  * Phase 3 (when `comforts` is on): send a photo, reply to one message, edit your message for 15 minutes, remove it.
  */
-export function ChatView({ conversationId, initial, side, me, comforts = false, translate = false }: {
+export interface TeamChatProps {
+  /** Someone else handles this chat: the reply box is closed until this person takes over. */
+  locked: null | { name: string; canTake: boolean; waitMinutes: number };
+  quickReplies: { shortcut: string; body: string }[];
+  customerFirstName?: string | null;
+}
+
+export function ChatView({ conversationId, initial, side, me, comforts = false, translate = false, team }: {
   conversationId: string; initial: Message[]; side: "customer" | "staff"; me?: string; comforts?: boolean;
   /** Phase 6: "Translate" under the other side's messages (every chat here is a business chat), when the site has a key. */
   translate?: boolean;
+  /** Team inbox (staff side, after 20261225000000): one person replies at a time, and quick replies with "/". */
+  team?: TeamChatProps;
 }) {
   const { t } = useChatT();
+  const router = useRouter();
+  const [taking, startTaking] = useTransition();
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
@@ -164,7 +178,10 @@ export function ChatView({ conversationId, initial, side, me, comforts = false, 
       }
       pendingId.current ??= newId();
       const res = await sendMessage(conversationId, body, pendingId.current, comforts ? { replyTo: replyTo?.id ?? null, photoPath } : undefined);
-      if (res?.error) return setError(res.error);
+      if (res?.error) {
+        if (/Take over/.test(res.error)) router.refresh(); // a teammate took the chat meanwhile: show who
+        return setError(res.error);
+      }
       pendingId.current = null;
       setText("");
       setReplyTo(null);
@@ -175,6 +192,19 @@ export function ChatView({ conversationId, initial, side, me, comforts = false, 
     });
   };
   const byId = new Map(messages.map((m) => [m.id, m]));
+  const quick = team && !editing ? matchQuickReplies(text, team.quickReplies) : [];
+  const take = () => startTaking(async () => {
+    const res = await takeChat(conversationId);
+    if (res?.error) return setError(res.error);
+    setError(null);
+    router.refresh();
+  });
+  // Who wrote a staff message: the customer sees "Ana · Manager's Pizza"; staff see a teammate's first name.
+  const staffLabel = (m: Message) => {
+    if (m.auto_kind) return side === "staff" ? (m.auto_kind === "greeting" ? "Automatic greeting" : "Automatic away message") : SITE;
+    if (side === "customer") return m.staff_name ? `${m.staff_name} · ${SITE}` : SITE;
+    return m.sender_id !== me && m.staff_name ? m.staff_name : null;
+  };
 
   return (
     <div className="card flex h-[calc(100dvh-15rem)] min-h-80 flex-col overflow-hidden md:h-[65vh]">
@@ -188,7 +218,8 @@ export function ChatView({ conversationId, initial, side, me, comforts = false, 
           return (
             <div key={m.id} id={`m-${m.id}`} className={`relative flex ${mine ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 sm:max-w-[70%] ${gone ? "bg-white/70 italic text-muted" : mine ? "rounded-br-md bg-brand-red-deep text-white" : "rounded-bl-md bg-white shadow-soft"}`}>
-                {!mine && <p className="mb-0.5 text-[11px] font-semibold text-brand-red-deep">{m.from_staff ? SITE : t("chat.customer")}</p>}
+                {!mine && <p className="mb-0.5 text-[11px] font-semibold text-brand-red-deep">{m.from_staff ? staffLabel(m) : t("chat.customer")}</p>}
+                {mine && side === "staff" && staffLabel(m) && <p className="mb-0.5 text-[11px] font-semibold text-white/80">{staffLabel(m)}</p>}
                 {m.reply_to && !gone && (
                   <p className={`mb-1.5 line-clamp-2 rounded-lg border-l-4 border-amber-400 px-2 py-1 text-xs ${mine ? "bg-white/15" : "bg-cream"}`}>
                     {quoted ? (quoted.removed_at ? t("chat.removed") : quoted.body) : t("chat.earlier_message")}
@@ -242,6 +273,33 @@ export function ChatView({ conversationId, initial, side, me, comforts = false, 
           }}><X size={18} aria-hidden /></button>
         </div>
       )}
+      {quick.length > 0 && (
+        <ul className="max-h-48 overflow-y-auto border-t border-line bg-white" aria-label="Quick replies">
+          {quick.map((q) => (
+            <li key={q.shortcut}>
+              <button type="button" onClick={() => setText(fillQuickReply(q.body, team?.customerFirstName))}
+                className="flex min-h-12 w-full items-start gap-2 px-3 py-2 text-left text-sm hover:bg-cream">
+                <Zap size={16} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
+                <span className="min-w-0"><span className="font-bold">/{q.shortcut}</span> <span className="line-clamp-2 text-muted">{fillQuickReply(q.body, team?.customerFirstName)}</span></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {team?.locked && !editing ? (
+        <div className="flex flex-wrap items-center gap-2 border-t border-line bg-amber-50 p-3 text-sm" role="status">
+          <Lock size={18} className="shrink-0 text-amber-800" aria-hidden />
+          <p className="min-w-0 flex-1 font-semibold text-amber-900">
+            {team.locked.name} is handling this chat.
+            {!team.locked.canTake && <span className="block font-normal">You can take over after {team.locked.waitMinutes} quiet minute{team.locked.waitMinutes === 1 ? "" : "s"}, or ask your manager.</span>}
+          </p>
+          {team.locked.canTake && (
+            <button type="button" onClick={take} disabled={taking} className="btn-dark min-h-12">
+              {taking && <Loader2 size={16} className="animate-spin" aria-hidden />} Take over
+            </button>
+          )}
+        </div>
+      ) : (
       <form
         className="flex items-end gap-2 border-t border-line bg-white p-2 sm:p-3"
         onSubmit={(e) => {
@@ -267,13 +325,14 @@ export function ChatView({ conversationId, initial, side, me, comforts = false, 
             }
           }}
           rows={1}
-          placeholder={t("chat.placeholder")}
+          placeholder={team?.quickReplies.length ? `${t("chat.placeholder")} · / for quick replies` : t("chat.placeholder")}
           className="max-h-40 min-h-12 flex-1 resize-none rounded-2xl border border-line px-3.5 py-2.5 text-base focus:border-ink focus:outline-none"
         />
         <button type="submit" disabled={pending || (!text.trim() && !photo)} aria-label={editing ? t("chat.save_edit") : t("chat.send")} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-red-deep text-white disabled:opacity-40">
           {pending ? <Loader2 size={18} className="animate-spin" /> : <SendHorizontal size={18} />}
         </button>
       </form>
+      )}
       {error && <p role="alert" className="px-3 pb-2 text-sm text-brand-red-deep">{error}</p>}
       <div className="flex justify-end border-t border-line bg-white px-2"><ChatSoundToggle /></div>
     </div>
