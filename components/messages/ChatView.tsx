@@ -10,6 +10,7 @@ import type { Message } from "@/lib/messages-db";
 import { scamHint } from "@/lib/scam-check";
 import { playChatSound } from "@/lib/chat-sound";
 import { ChatSoundToggle, OPEN_CHAT } from "@/components/messages/ChatSounds";
+import { askRecount } from "@/lib/unread-live";
 import { TranslateButton, useChatT } from "@/components/messages/ChatLanguage";
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID()
@@ -108,6 +109,7 @@ export function ChatView({ conversationId, initial, side, me, comforts = false, 
         // Edited or removed since the last check.
         if (!stop && changed?.length) setMessages((m) => m.map((x) => changed.find((c) => c.id === x.id) ?? x));
         if (!stop && fresh.length) {
+          askRecount(); // this check marked the new messages read: the badge drops now
           setMessages((m) => [...m, ...fresh.filter((f) => !m.some((x) => x.id === f.id))]);
           if (fresh.some((f) => (side === "staff" ? !f.from_staff : f.from_staff))) playChatSound("message");
         }
@@ -115,6 +117,7 @@ export function ChatView({ conversationId, initial, side, me, comforts = false, 
     };
     const t = setInterval(tick, 6000);
     tick();
+    askRecount(); // the page marked this chat read when it opened
     return () => {
       stop = true;
       clearInterval(t);
@@ -189,6 +192,7 @@ export function ChatView({ conversationId, initial, side, me, comforts = false, 
       setPhoto(null);
       playChatSound("sent");
       await refresh();
+      askRecount(); // answering counts as read: the badge drops now
     });
   };
   const byId = new Map(messages.map((m) => [m.id, m]));
