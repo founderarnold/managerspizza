@@ -7,11 +7,13 @@ export function SimpleLeadForm({
   kind,
   submitLabel,
   withSchedule = false,
+  preferences,
   program,
 }: {
   kind: "consultation" | "trial" | "partner";
   submitLabel: string;
   withSchedule?: boolean;
+  preferences?: string;
   program?: string;
 }) {
   return (
@@ -84,6 +86,7 @@ export function SimpleLeadForm({
       )}
       <label className="label">
         Notes
+        {preferences && <input type="hidden" name="preferences" value={preferences} />}
         <textarea className="field min-h-20" name="notes" />
       </label>
       {program && (

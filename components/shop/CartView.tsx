@@ -87,7 +87,7 @@ function Summary({ subtotal, count, blocked, missing, compact = false }: { subto
     <div className={compact ? "flex items-center gap-3" : "grid gap-3"}>
       <div className={compact ? "min-w-0 flex-1" : ""}>
         <p className="text-sm text-muted">Subtotal · {count} item{count === 1 ? "" : "s"}</p>
-        <p className="font-display text-2xl font-extrabold tabular-nums">{formatPeso(subtotal)}</p>
+        {blocked||missing?<p className="text-sm font-semibold">{me?.signedIn?"Price unavailable":"Sign in for prices"}</p>:<p className="font-display text-2xl font-extrabold tabular-nums">{formatPeso(subtotal)}</p>}
         {!compact && <p className="mt-1 text-xs text-muted">Shipping is paid by the buyer. The branch confirms any minimum-order adjustment.</p>}
       </div>
       {blocked ? (

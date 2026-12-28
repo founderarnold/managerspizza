@@ -1,0 +1,3 @@
+# The upstream chat parity tests compare these files byte for byte.
+lib/chat-words.json text eol=lf
+lib/chat-translate.ts text eol=lf

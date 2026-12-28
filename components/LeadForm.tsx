@@ -46,7 +46,7 @@ export function LeadForm({
           branch: fd.get("branch"),
           businessType: fd.get("businessType"),
           fulfillment: fd.get("fulfillment"),
-          notes: fd.get("notes"),
+          notes: fd.has("preferences") ? [fd.get("preferences"),fd.get("notes")].filter(Boolean).join("\n") : fd.get("notes"),
           consent: fd.get("consent") === "on",
           marketing: fd.get("marketing") === "on",
         };
