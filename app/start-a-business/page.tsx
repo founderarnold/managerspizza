@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarCheck, ClipboardCheck, Flame, PackageCheck, Rocket, Wallet } from "lucide-react";
-import { PageHero } from "@/components/PageHero";
+import { Cover } from "@/components/shop/Storefront";
 import { SimpleLeadForm } from "@/components/SimpleLeadForm";
 
 export const metadata: Metadata = {
@@ -21,9 +21,7 @@ const STEPS = [
 export default function StartPage() {
   return (
     <>
-      <PageHero yellow eyebrow="Start a pizza business" title="Open your own pizza store with Manager's Pizza">
-        We supply everything from the oven to the box, and help first-time entrepreneurs choose the right setup for their budget.
-      </PageHero>
+      <div className="container-x pt-4"><Cover starter /></div>
 
       <section className="container-x py-14">
         <p className="eyebrow">How it works</p>

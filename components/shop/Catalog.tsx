@@ -33,19 +33,23 @@ export function PriceBanner() {
   );
 }
 
-export function Catalog({ initialCategory }: { initialCategory?: CategoryId | "all" }) {
+export function Catalog({ initialCategory, initialQuery="" }: {initialQuery?:string; initialCategory?: CategoryId | "all" }) {
   const [cat, setCat] = useState<CategoryId | "all">(initialCategory ?? "all");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return PRODUCTS.filter(
-      (p) => (cat === "all" || p.category === cat) && words.every((w) => `${p.name} ${p.sheetName}`.toLowerCase().includes(w)),
-    );
+    return PRODUCTS.filter(p=>{
+      if(cat!=="all"&&p.category!==cat)return false;
+      const label=p.name.toLowerCase();
+      const sheet=p.sheet==="pizza-cheese-sauces"?"pizza":p.sheetName.toLowerCase();
+      const aliases=/mozzarella|quickmelt|cheese/.test(label)?"cheese keso":p.category==="boxes-packaging"?"kahon":"";
+      return words.every(w=>(label+" "+sheet+" "+aliases).includes(w));
+    });
   }, [cat, q]);
 
   return (
     <div>
-      <div className="sticky top-16 z-30 -mx-4 border-b border-line bg-cream/95 px-4 pb-3 pt-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <div className="sticky top-0 z-30 -mx-4 border-b border-line bg-cream/95 px-4 pb-3 pt-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <label className="relative block">
           <span className="sr-only">Search products</span>
           <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
@@ -54,7 +58,7 @@ export function Catalog({ initialCategory }: { initialCategory?: CategoryId | "a
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search pizza, cheese, boxes…"
-            className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-10 text-[15px] focus:border-ink focus:outline-none"
+            className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-10 text-base focus:border-ink focus:outline-none"
           />
           {q && (
             <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full hover:bg-sand">
@@ -67,7 +71,7 @@ export function Catalog({ initialCategory }: { initialCategory?: CategoryId | "a
             <button
               key={c.id}
               type="button"
-              onClick={() => setCat(c.id)}
+              onClick={() => {setCat(c.id);setQ("")}}
               aria-pressed={cat === c.id}
               className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${cat === c.id ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/40"}`}
             >
@@ -80,7 +84,7 @@ export function Catalog({ initialCategory }: { initialCategory?: CategoryId | "a
         <PriceBanner />
       </div>
       {list.length === 0 ? (
-        <p className="card mt-6 p-8 text-center text-muted">No products match &quot;{q}&quot;.</p>
+        <p className="card mt-6 p-8 text-center text-muted">No products match &quot;{q}&quot;. <button className="btn-ghost" onClick={()=>{setCat("all");setQ("")}}>Show all items</button></p>
       ) : (
         <ProductGrid products={list} />
       )}

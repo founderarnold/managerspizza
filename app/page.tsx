@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Handshake, MapPin, Snowflake, Store, Truck } from "lucide-react";
+import { Storefront } from "@/components/shop/Storefront";
 import { HeroPrice } from "@/components/shop/HeroPrice";
 import { Catalog } from "@/components/shop/Catalog";
 import { priceSheets } from "@/lib/prices-db";
@@ -20,33 +21,16 @@ export default async function Home() {
   const stories = await fetchSharedStories();
   return (
     <>
-      {/* Like flameph.org's home (owner, 20 Dec 2026): "What's your next move?" and Stories shared from FLAME PH. */}
-      <section className="container-x pt-4">
-        <div className="relative isolate overflow-hidden rounded-[24px] bg-[#27120c] text-white">
-          <Image src="/brand/owners.webp" alt="" priority fill sizes="(max-width: 1280px) 100vw, 1280px" className="absolute -z-20 object-cover object-[66%_center] max-md:!h-[245px]" />
-          <div className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#27120c_50%,transparent_86%)] md:bg-[linear-gradient(90deg,#210d08f7_0%,#210d08db_32%,#210d080a_85%)]" />
-          <div className="px-5 pt-44 pb-7 md:max-w-[65%] md:p-12 lg:max-w-[58%] lg:p-16">
-            <Link href="/branches" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-yellow"><MapPin size={16}/>{BRANCHES.length} branches · Find yours</Link>
-            <h1 className="mt-4 text-[38px] font-extrabold leading-[1.02] tracking-tight md:text-6xl">Your first pizza sale <span className="text-brand-yellow">starts here.</span></h1>
-            <p className="my-5 max-w-md text-base leading-relaxed">Choose a setup, plan your costs or restock your kitchen from a nearby branch.</p>
-            <div className="flex flex-wrap gap-3"><Link href="/shop" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-brand-yellow px-5 font-bold text-ink">Shop supplies <ArrowRight size={16}/></Link><Link href="/packages/finder" className="inline-flex min-h-12 items-center rounded-full border border-white/60 bg-black/25 px-5 font-bold">Find my package</Link></div>
-          </div>
-        </div>
-        <nav aria-label="Quick actions" className="my-4 grid grid-cols-2 gap-2 md:grid-cols-4">
-          {([[Store,"Business tools","/tools"],[Truck,"Track order","/track"],[Handshake,"Partner programs","/partners"],[ArrowRight,"Order again","/orders"]] as const).map(([Mark,label,url]) => {
-            return <Link key={String(url)} href={String(url)} className="card flex min-h-16 items-center gap-2 px-3 py-3 text-sm font-bold hover:border-brand-red-deep md:justify-center md:text-base"><Mark className="shrink-0 text-brand-red-deep" size={19}/>{String(label)}</Link>
-          })}
-        </nav>
-      </section>
+      <Storefront />
       <EcosystemStories stories={stories} />
-      <section className="relative overflow-hidden bg-brand-yellow">
+      <section className="relative overflow-hidden bg-[#fff1d7]">
         <div className="container-x grid items-center gap-6 py-8 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1 text-xs font-semibold uppercase tracking-wider text-brand-yellow">
               <MapPin size={13} aria-hidden /> {BRANCHES.length} branches, Luzon to Mindanao
             </p>
             <h2 className="mt-5 text-3xl font-extrabold leading-[1.08] md:text-4xl">
-              Everything your pizza business needs, at depot prices.
+              Pizza essentials at depot prices.
             </h2>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink/80">
               Ready-to-cook pizzas, dough, cheese, toppings, boxes and equipment from Manager&apos;s Pizza, plus business packages and partner programs for Filipino entrepreneurs.
@@ -58,7 +42,7 @@ export default async function Home() {
             </div>
           </div>
           <div className="relative">
-            <div className="card rotate-[1.5deg] p-6 shadow-lift">
+            <div className="card p-6 shadow-lift">
               <div className="flex items-center justify-between">
                 <p className="eyebrow">Best seller</p>
                 <span className="chip"><Snowflake size={12} aria-hidden /> Frozen</span>
