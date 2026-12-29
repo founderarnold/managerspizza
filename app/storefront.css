@@ -371,3 +371,18 @@
     color: var(--color-brand-red-deep);
   }
 }
+
+/* Supply catalog */
+.supply-item {overflow-wrap:anywhere; overflow:hidden; container-type:inline-size}
+.supply-art {position:relative; display:grid; place-items:center; margin:-12px -12px 0; aspect-ratio:1.34; background:#fff6df; overflow:hidden}
+.supply-pizza, .supply-category {position:absolute; aspect-ratio:1; width:100%; background:url(/brand/products.webp) 0 0 / 300% 200%}
+.supply-pizza {width:88%; top:7%; border-radius:100%; background-image:url(/brand/classic-flavors.webp); background-size:200% 200%; box-shadow:0 10px 20px #7935032b}
+.supply-art span {position:absolute;top:9px;left:9px;background:#fffffff5;font-weight:650;padding:4px 8px;border-radius:8px;font-size:11px;display:flex;align-items:center;gap:4px;text-transform:capitalize}
+.supply-art svg {color:#245d91}
+.supply-item :is(.btn-primary,.btn-dark,.btn-ghost) {border-radius:12px;font-size:13px}
+.supply-item summary::after{content:"+";margin-left:6px}
+.supply-item details[open] summary::after{content:"−"}
+@container (max-width:190px){.supply-item .grid.grid-cols-2,.supply-item .grid.sm\:grid-cols-2{grid-template-columns:1fr}}
+@media(min-width:640px){.supply-art{margin:-16px -16px 0}}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){.supply-pizza{transition:transform .25s}.supply-item:hover .supply-pizza{transform:scale(1.04)}}
+@media(max-width:639px){.mp-cover:not(.mp-start)::before{background:linear-gradient(90deg,#210d08ed,#220d04a8 65%,#23120740)}.mp-cover:not(.mp-start) .mp-copy h1{max-width:100%}.mp-shortcuts{padding:12px 0}.mp-shortcuts span{background:none;width:25px;height:25px}}

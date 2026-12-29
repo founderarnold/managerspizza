@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ClipboardList, PackagePlus, Store, Truck } from "lucide-react";
+import { ArrowRight, ClipboardList, RotateCcw, Store, Truck } from "lucide-react";
+import { Catalog } from "./Catalog";
 import { QuickOrder } from "./QuickOrder";
 
 const actions = [
+  [RotateCcw, "Restock", "Plan quantities", "/tools"],
   [Store, "Packages", "Find your setup", "/packages/finder"],
-  [PackagePlus, "Restock", "Plan quantities", "/tools"],
   [ClipboardList, "Get a quote", "For bulk orders", "/quote"],
   [Truck, "Track order", "Check progress", "/track"],
 ] as const;
@@ -31,7 +32,7 @@ export function Cover({ starter = false }: { starter?: boolean }) {
         className="object-cover"
       />
       <div className="mp-copy">
-        <p className="mp-tag">{starter ? "Negosyo starter guide" : "Pizza supplies & packages"}</p>
+        <p className="mp-tag">{starter ? "Negosyo starter guide" : "Manager’s Pizza Depot"}</p>
         <h1>
           {starter ? (
             <>
@@ -39,22 +40,22 @@ export function Cover({ starter = false }: { starter?: boolean }) {
             </>
           ) : (
             <>
-              Everything for <em>your pizza business.</em>
+              Stock up for <em>your next slice.</em>
             </>
           )}
         </h1>
         <p className="mp-desc">
           {starter
             ? "Choose a setup for your budget, from equipment to your first batch of supplies."
-            : "From dough to delivery boxes, get supplies and starter packages from a branch near you."}
+            : "Order pizza, ingredients and packaging from your branch, or find a package for your first store."}
         </p>
         <div className="mp-buttons">
-          <Link href={starter ? "/packages/finder" : "/shop"}>
+          <Link href={starter ? "/packages/finder" : "#shop"}>
             {starter ? "Find a package" : "Shop supplies"}
             <ArrowRight size={18} aria-hidden />
           </Link>
           <Link href={starter ? "#consultation" : "/start-a-business"}>
-            {starter ? "Talk to us" : "Start a business"}
+            {starter ? "Talk to us" : "Explore packages"}
           </Link>
         </div>
       </div>
@@ -78,6 +79,7 @@ export function Storefront() {
           </Link>
         ))}
       </nav>
+      <section id="shop" className="scroll-mt-4 pt-4"><Catalog home /></section>
       <QuickOrder returningOnly />
       <section className="mp-categories">
         <div className="flex items-center justify-between gap-2">

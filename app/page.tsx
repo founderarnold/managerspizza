@@ -3,7 +3,6 @@ import Image from "next/image";
 import { ArrowRight, Handshake, MapPin, Snowflake, Store, Truck } from "lucide-react";
 import { Storefront } from "@/components/shop/Storefront";
 import { HeroPrice } from "@/components/shop/HeroPrice";
-import { Catalog } from "@/components/shop/Catalog";
 import { priceSheets } from "@/lib/prices-db";
 import { getBranches } from "@/lib/branches-db";
 import logoYellow from "@/public/brand/logo-full-on-yellow.png";
@@ -66,20 +65,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="shop" className="container-x scroll-mt-20 py-10 md:py-14">
-        <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
-          <div>
-            <p className="eyebrow">Shop supplies</p>
-            <h2 className="mt-2 text-3xl font-bold md:text-4xl">Order online, pay by QR, track to your door</h2>
-          </div>
-          <Link href="/cart" className="inline-flex items-center gap-1 font-semibold text-brand-red-deep hover:underline">
-            View my cart <ArrowRight size={16} aria-hidden />
-          </Link>
-        </div>
-        <div className="mt-2">
-          <Catalog />
-        </div>
-      </section>
+
 
       <section className="bg-white">
         <div className="container-x grid gap-10 py-16 md:py-20 lg:grid-cols-3">

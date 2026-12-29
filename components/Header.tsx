@@ -69,7 +69,7 @@ export function Header() {
       <div className="mp-mast container-x">
         <Logo priority className="h-auto w-[116px] min-[390px]:w-[132px] sm:w-[152px]" />
         {pathname !== "/shop" && (
-          <form role="search" className="mp-search" action="/shop">
+          <form role="search" className={pathname === "/" ? "mp-search max-lg:!hidden" : "mp-search"} action="/shop">
             <input
               name="q"
               type="search"
@@ -111,7 +111,7 @@ export function Header() {
           <Link
             href="/cart"
             aria-label={`Cart, ${cartCount} items`}
-            className="relative hidden h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-4 font-semibold text-white hover:bg-graphite md:inline-flex"
+            className="relative hidden h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-yellow px-4 font-semibold text-ink hover:brightness-95 md:inline-flex"
           >
             <ShoppingCart size={18} aria-hidden />
             <span className="hidden xl:inline">Cart</span>
